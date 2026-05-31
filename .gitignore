@@ -1,0 +1,18 @@
+# Portable OpenSCAD downloaded on demand by scripts/get-openscad.ps1 -
+# the executable must NEVER be committed.
+tools/openscad/
+*.zip
+
+# Build output (STLs are regenerated from the .scad sources / CI).
+dist/
+*.stl
+
+# OpenSCAD scratch
+*.csg
+*.echo
+
+# OS / editor cruft
+Thumbs.db
+.DS_Store
+
+# NOTE: docs/img/*.png ARE committed so the README renders on GitHub.

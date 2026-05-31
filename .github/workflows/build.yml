@@ -1,0 +1,66 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OpenSCAD + xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openscad xvfb
+          openscad --version
+
+      - name: Render STLs
+        run: |
+          mkdir -p dist/stl
+          render() {  # name file defs...
+            local name="$1" file="$2"; shift 2
+            local args=(); for d in "$@"; do args+=( -D "$d" ); done
+            openscad -o "dist/stl/$name.stl" "${args[@]}" -D 'orient_for_print=true' "$file"
+            echo "  $name.stl  $(stat -c%s "dist/stl/$name.stl") bytes"
+          }
+          render integrated-vertical mount_integrated.scad 'pc_mount_style="vertical"' 'show="mount"'
+          render integrated-flat     mount_integrated.scad 'pc_mount_style="flat"'     'show="mount"'
+          render integrated-strapped mount_integrated.scad 'pc_mount_style="strapped"' 'show="mount"'
+          render wall-cleat          mount_integrated.scad 'show="wall_cleat"'
+          render modular-pc-vertical mount_modular.scad    'part="pc"' 'pc_mount_style="vertical"'
+          render modular-psu         mount_modular.scad    'part="psu"'
+          render modular-clip        mount_modular.scad    'part="clip"'
+          render modular-cleat       mount_modular.scad    'part="cleat"'
+
+      - name: Render preview images
+        run: |
+          mkdir -p docs/img
+          img() {  # name file defs...
+            local name="$1" file="$2"; shift 2
+            local args=(); for d in "$@"; do args+=( -D "$d" ); done
+            xvfb-run -a openscad -o "docs/img/$name.png" \
+              --imgsize=1280,960 --colorscheme=Tomorrow --viewall --autocenter --render \
+              "${args[@]}" -D 'orient_for_print=false' "$file"
+            echo "  $name.png  $(stat -c%s "docs/img/$name.png") bytes"
+          }
+          img integrated-vertical mount_integrated.scad 'pc_mount_style="vertical"' 'show="all"'
+          img integrated-flat     mount_integrated.scad 'pc_mount_style="flat"'     'show="all"'
+          img integrated-strapped mount_integrated.scad 'pc_mount_style="strapped"' 'show="all"'
+          img modular             mount_modular.scad    'part="all"' 'pc_mount_style="vertical"'
+          img wall-cleat          mount_integrated.scad 'show="wall_cleat"'
+
+      - name: Validate README images
+        shell: pwsh
+        run: ./scripts/validate-readme-images.ps1
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mount-stl-and-images
+          path: |
+            dist/stl/*.stl
+            docs/img/*.png
